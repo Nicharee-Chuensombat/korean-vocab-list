@@ -8,7 +8,7 @@ from google.genai import types
 
 STUDENT_NAME = "ณิชารีย์ ชื่นสมบัติ"
 STUDENT_ID = "6940092622"
-MODEL = "gemini-2.5-flash-lite"
+MODEL = "gemini-3.5-flash-lite"
 
 POS_LABELS = {
     "noun": "Noun (คำนาม)",
