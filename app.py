@@ -1,6 +1,6 @@
 import json
 import re
-
+import time
 import pandas as pd
 import streamlit as st
 from google import genai
@@ -190,3 +190,35 @@ if df is not None and not df.empty:
 
 st.divider()
 st.caption(f"Made with Streamlit + Google Gemini • {STUDENT_NAME}")
+
+def call_gemini(prompt: str) -> list:
+    client = get_client()
+    models_to_try = [MODEL, "gemini-3-flash", "gemini-2.5-flash"]
+    last_error = None
+
+    for model_name in models_to_try:
+        for attempt in range(2): 
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.2,
+                    ),
+                )
+                raw = response.text.strip()
+                raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
+                data = json.loads(raw)
+                if isinstance(data, dict):
+                    data = next((v for v in data.values() if isinstance(v, list)), [])
+                return data
+            except Exception as e:
+                last_error = e
+                if "503" in str(e) or "UNAVAILABLE" in str(e):
+                    time.sleep(2)
+                    continue
+                raise e
+
+    raise last_error
+
