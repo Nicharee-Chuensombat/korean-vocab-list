@@ -6,9 +6,6 @@ import streamlit as st
 from google import genai
 from google.genai import types
 
-# ---------------------------------------------------------------
-# ตั้งค่า
-# ---------------------------------------------------------------
 STUDENT_NAME = "ณิชารีย์ ชื่นสมบัติ"
 STUDENT_ID = "6940092622"
 MODEL = "gemini-3.5-flash-lite"
@@ -23,10 +20,6 @@ POS_LABELS = {
 
 st.set_page_config(page_title="Korean Vocab Extractor", page_icon="🇰🇷", layout="wide")
 
-
-# ---------------------------------------------------------------
-# Helper functions
-# ---------------------------------------------------------------
 @st.cache_resource
 def get_client():
     return genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
@@ -112,9 +105,7 @@ def to_csv_bytes(df: pd.DataFrame) -> bytes:
     return df.to_csv(index=False).encode("utf-8-sig")  # ให้ Excel เปิดภาษาไทย/เกาหลีได้
 
 
-# ---------------------------------------------------------------
-# UI
-# ---------------------------------------------------------------
+
 st.title("🇰🇷 Korean Vocabulary Extractor")
 st.caption(
     "สร้างลิสต์คำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปล ชนิดของคำ และระดับความยากตามระดับ TOPIK"
@@ -127,33 +118,12 @@ with st.sidebar:
     min_level = st.slider("แสดงเฉพาะคำที่ระดับ TOPIK ตั้งแต่", 1, 6, 1)
     st.caption("ระดับ 1 = ง่ายสุด, 6 = ยากสุด")
 
-tab_text, tab_file = st.tabs(["✍️ วางข้อความ", "📄 อัปโหลด CSV/Excel"])
-
-passage = ""
-
-with tab_text:
-    text_input = st.text_area(
-        "วางบทอ่านภาษาเกาหลีที่นี่",
-        height=250,
-        placeholder="예: 저는 지난 주말에 친구와 함께 한강 공원에 갔어요...",
-    )
-    if text_input.strip():
-        passage = text_input.strip()
-
-with tab_file:
-    st.write("ไฟล์ต้องมีคอลัมน์ชื่อ `text` (หนึ่งแถว = หนึ่งบทอ่าน)")
-    uploaded = st.file_uploader("เลือกไฟล์", type=["csv", "xlsx"])
-    if uploaded:
-        try:
-            df_in = pd.read_csv(uploaded) if uploaded.name.endswith(".csv") else pd.read_excel(uploaded)
-            if "text" not in df_in.columns:
-                st.error("ไม่พบคอลัมน์ `text` ในไฟล์")
-            else:
-                st.dataframe(df_in, use_container_width=True)
-                idx = st.number_input("เลือกแถวที่ต้องการ (เริ่มที่ 0)", 0, len(df_in) - 1, 0)
-                passage = str(df_in.loc[int(idx), "text"])
-        except Exception as e:
-            st.error(f"อ่านไฟล์ไม่สำเร็จ: {e}")
+text_input = st.text_area(
+    "✍️ วางบทอ่านภาษาเกาหลีที่นี่",
+    height=250,
+    placeholder="예: 저는 지난 주말에 친구와 함께 한강 공원에 갔어요...",
+)
+passage = text_input.strip()
 
 st.divider()
 
