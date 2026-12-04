@@ -11,7 +11,7 @@ from google.genai import types
 # ---------------------------------------------------------------
 STUDENT_NAME = "ณิชารีย์ ชื่นสมบัติ"
 STUDENT_ID = "6940092622"
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-3.5-flash-lite"
 
 POS_LABELS = {
     "noun": "Noun (คำนาม)",
@@ -117,7 +117,7 @@ def to_csv_bytes(df: pd.DataFrame) -> bytes:
 # ---------------------------------------------------------------
 st.title("🇰🇷 Korean Vocabulary Extractor")
 st.caption(
-    "สกัดคำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปล ชนิดของคำ และระดับความยาก"
+    "สร้างลิสต์คำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปล ชนิดของคำ และระดับความยากตามระดับ TOPIK"
 )
 st.markdown(f"**จัดทำโดย:** {STUDENT_NAME} ({STUDENT_ID})")
 
