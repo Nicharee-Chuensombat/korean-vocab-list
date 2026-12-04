@@ -1,6 +1,6 @@
 import json
 import re
-import time
+
 import pandas as pd
 import streamlit as st
 from google import genai
@@ -20,16 +20,17 @@ POS_LABELS = {
 
 st.set_page_config(page_title="Korean Vocab Extractor", page_icon="🇰🇷", layout="wide")
 
+
 @st.cache_resource
 def get_client():
     return genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
 
-def build_prompt(passage: str, max_words: int, min_level: int) -> str:
+def build_prompt(passage: str) -> str:
     return f"""
 You are a Korean language teacher who teaches Korean to Thai students.
 
-Read the Korean passage below and extract useful vocabulary for a learner.
+Read the Korean passage below and extract ALL useful vocabulary words for a learner.
 Return ONLY a JSON array (no markdown fences, no commentary). Each element
 must have exactly these keys:
 
@@ -49,10 +50,8 @@ must have exactly these keys:
 - "example_th": Thai translation of example_ko
 
 Rules:
-- Extract up to {max_words} distinct words (no duplicates by base_form).
-- Skip particles (은/는/이/가/을/를/에/에서 ...), proper names, numbers, and
-  extremely basic words such as 이, 그, 저, 것 unless they are important.
-- Only include words with level >= {min_level}.
+- Extract ALL distinct vocabulary words across ALL difficulty levels (levels 1 to 6), with no limit on the number of words (no duplicates by base_form).
+- Skip standalone particles (은/는/이/가/을/를/에/에서 ...), proper names, and numbers.
 - Keep the words in their order of appearance in the passage (do not sort
   by difficulty).
 - Make sure "pos" matches how the word functions in the passage.
@@ -101,7 +100,7 @@ def to_dataframe(items: list) -> pd.DataFrame:
 
 
 def to_csv_bytes(df: pd.DataFrame) -> bytes:
-    return df.to_csv(index=False).encode("utf-8-sig") 
+    return df.to_csv(index=False).encode("utf-8-sig")
 
 
 st.title("🇰🇷 Korean Vocabulary Extractor")
@@ -109,12 +108,6 @@ st.caption(
     "สร้างลิสต์คำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปลภาษาไทยและภาษาอังกฤษ ชนิดของคำ ตัวอย่างประโยค และระดับความยากตามระดับ TOPIK"
 )
 st.markdown(f"**จัดทำโดย:** {STUDENT_NAME} ({STUDENT_ID})")
-
-with st.sidebar:
-    st.header("⚙️ ตั้งค่า")
-    max_words = st.slider("จำนวนคำศัพท์สูงสุด", 5, 50, 20)
-    min_level = st.slider("แสดงเฉพาะคำที่ระดับ TOPIK ตั้งแต่", 1, 6, 1)
-    st.caption("ระดับ 1 = ง่ายสุด, 6 = ยากสุด")
 
 text_input = st.text_area(
     "✍️ วางบทอ่านภาษาเกาหลีที่นี่",
@@ -131,7 +124,7 @@ if st.button("สร้างลิสต์คำศัพท์", type="primar
     else:
         try:
             with st.spinner("กำลังวิเคราะห์บทอ่าน..."):
-                items = call_gemini(build_prompt(passage[:8000], max_words, min_level))
+                items = call_gemini(build_prompt(passage[:8000]))
             st.session_state["vocab_df"] = to_dataframe(items)
         except json.JSONDecodeError:
             st.error("โมเดลตอบกลับในรูปแบบที่อ่านไม่ได้ ลองกดสร้างใหม่อีกครั้ง")
@@ -190,35 +183,3 @@ if df is not None and not df.empty:
 
 st.divider()
 st.caption(f"Made with Streamlit + Google Gemini • {STUDENT_NAME}")
-
-def call_gemini(prompt: str) -> list:
-    client = get_client()
-    models_to_try = [MODEL, "gemini-3-flash", "gemini-2.5-flash"]
-    last_error = None
-
-    for model_name in models_to_try:
-        for attempt in range(2): 
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.2,
-                    ),
-                )
-                raw = response.text.strip()
-                raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
-                data = json.loads(raw)
-                if isinstance(data, dict):
-                    data = next((v for v in data.values() if isinstance(v, list)), [])
-                return data
-            except Exception as e:
-                last_error = e
-                if "503" in str(e) or "UNAVAILABLE" in str(e):
-                    time.sleep(2)
-                    continue
-                raise e
-
-    raise last_error
-
