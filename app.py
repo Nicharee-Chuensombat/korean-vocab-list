@@ -8,7 +8,7 @@ from google.genai import types
 
 STUDENT_NAME = "ณิชารีย์ ชื่นสมบัติ"
 STUDENT_ID = "6940092622"
-MODEL = "gemini-3.5-flash-lite"
+MODEL = "gemini-2.5-flash-lite"
 
 POS_LABELS = {
     "noun": "Noun (คำนาม)",
@@ -36,7 +36,6 @@ must have exactly these keys:
 - "word": the word exactly as it appears in the passage
 - "base_form": dictionary form (verbs and adjectives must end in -다,
   e.g. 먹었어요 -> 먹다; nouns stay as is, remove particles)
-- "romanization": Revised Romanization of base_form
 - "pos": one of "noun", "verb", "adjective", "adverb", "other"
     * Korean descriptive verbs (e.g. 예쁘다, 크다, 좋다) are "adjective"
     * action verbs are "verb"
@@ -78,7 +77,7 @@ def call_gemini(prompt: str) -> list:
     raw = response.text.strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
     data = json.loads(raw)
-    if isinstance(data, dict):  # เผื่อโมเดลห่อด้วย object
+    if isinstance(data, dict):
         data = next((v for v in data.values() if isinstance(v, list)), [])
     return data
 
@@ -86,7 +85,7 @@ def call_gemini(prompt: str) -> list:
 def to_dataframe(items: list) -> pd.DataFrame:
     df = pd.DataFrame(items)
     expected = [
-        "word", "base_form", "romanization", "pos", "meaning_th",
+        "word", "base_form", "pos", "meaning_th",
         "meaning_en", "level", "example_ko", "example_th",
     ]
     for col in expected:
@@ -102,13 +101,12 @@ def to_dataframe(items: list) -> pd.DataFrame:
 
 
 def to_csv_bytes(df: pd.DataFrame) -> bytes:
-    return df.to_csv(index=False).encode("utf-8-sig")  # ให้ Excel เปิดภาษาไทย/เกาหลีได้
-
+    return df.to_csv(index=False).encode("utf-8-sig") 
 
 
 st.title("🇰🇷 Korean Vocabulary Extractor")
 st.caption(
-    "สร้างลิสต์คำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปล ชนิดของคำ และระดับความยากตามระดับ TOPIK"
+    "สร้างลิสต์คำศัพท์จากบทอ่านภาษาเกาหลี พร้อมคำแปลภาษาไทยและภาษาอังกฤษ ชนิดของคำ ตัวอย่างประโยค และระดับความยากตามระดับ TOPIK"
 )
 st.markdown(f"**จัดทำโดย:** {STUDENT_NAME} ({STUDENT_ID})")
 
@@ -127,12 +125,12 @@ passage = text_input.strip()
 
 st.divider()
 
-if st.button("🚀 สกัดคำศัพท์", type="primary", disabled=not passage):
+if st.button("สร้างลิสต์คำศัพท์", type="primary", disabled=not passage):
     if not re.search(r"[\uac00-\ud7a3]", passage):
         st.warning("ไม่พบตัวอักษรเกาหลี (ฮันกึล) ในข้อความ กรุณาตรวจสอบอีกครั้ง")
     else:
         try:
-            with st.spinner("Gemini กำลังวิเคราะห์บทอ่าน..."):
+            with st.spinner("กำลังวิเคราะห์บทอ่าน..."):
                 items = call_gemini(build_prompt(passage[:8000], max_words, min_level))
             st.session_state["vocab_df"] = to_dataframe(items)
         except json.JSONDecodeError:
@@ -142,7 +140,7 @@ if st.button("🚀 สกัดคำศัพท์", type="primary", disabled=
 
 df = st.session_state.get("vocab_df")
 if df is not None and not df.empty:
-    st.subheader("📋 ตารางคำศัพท์ (เรียงตามลำดับในบทอ่าน)")
+    st.subheader("📋 ตารางคำศัพท์")
 
     # สถิติเร็ว ๆ
     cols = st.columns(len(POS_LABELS) + 1)
@@ -164,7 +162,6 @@ if df is not None and not df.empty:
         columns={
             "word": "คำในบทอ่าน",
             "base_form": "รูปพื้นฐาน",
-            "romanization": "คำอ่าน (Romanization)",
             "pos": "ชนิดของคำ",
             "meaning_th": "คำแปล (ไทย)",
             "meaning_en": "Meaning (EN)",
